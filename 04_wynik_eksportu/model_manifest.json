@@ -1,0 +1,19 @@
+{
+  "classes": [
+    "myksomatoza",
+    "odgniecenia",
+    "swierzbowiec_uszny",
+    "wady_zgryzu",
+    "zdrowy"
+  ],
+  "image_size": 64,
+  "artifact_path": "04_wynik_eksportu\\rabbit_disease_demo.pt",
+  "export_format": "torchscript",
+  "prediction_confidence_threshold": 0.6,
+  "production_ready": false,
+  "production_blockers": [
+    "validation_accuracy 0.300 is below the minimum 0.700",
+    "test_accuracy 0.333 is below the minimum 0.700",
+    "at least one class has zero test accuracy"
+  ]
+}

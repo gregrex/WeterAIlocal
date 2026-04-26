@@ -1,0 +1,47 @@
+{
+  "source_dir": "01_surowe_z_bing",
+  "cleaned_dir": "01_surowe_z_bing_cleaned",
+  "category_counts": {
+    "myksomatoza": {
+      "total": 2407,
+      "kept": 194,
+      "invalid": 0,
+      "duplicates_removed": 2213,
+      "cross_category_removed": 0
+    },
+    "odgniecenia": {
+      "total": 1737,
+      "kept": 159,
+      "invalid": 0,
+      "duplicates_removed": 1578,
+      "cross_category_removed": 0
+    },
+    "swierzbowiec_uszny": {
+      "total": 1795,
+      "kept": 161,
+      "invalid": 11,
+      "duplicates_removed": 1623,
+      "cross_category_removed": 0
+    },
+    "wady_zgryzu": {
+      "total": 1759,
+      "kept": 160,
+      "invalid": 0,
+      "duplicates_removed": 1599,
+      "cross_category_removed": 0
+    },
+    "zdrowy": {
+      "total": 1908,
+      "kept": 217,
+      "invalid": 0,
+      "duplicates_removed": 1691,
+      "cross_category_removed": 0
+    }
+  },
+  "total_valid_files": 9595,
+  "kept_files": 891,
+  "invalid_files": 11,
+  "removed_duplicate_files": 8704,
+  "removed_cross_category_conflicts": 0,
+  "cross_category_conflict_groups": []
+}

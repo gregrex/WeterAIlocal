@@ -1,0 +1,127 @@
+{
+  "device": "cuda",
+  "classes": [
+    "myksomatoza",
+    "odgniecenia",
+    "swierzbowiec_uszny",
+    "wady_zgryzu",
+    "zdrowy"
+  ],
+  "clean_counts": {
+    "myksomatoza": 30,
+    "odgniecenia": 30,
+    "swierzbowiec_uszny": 30,
+    "wady_zgryzu": 30,
+    "zdrowy": 30
+  },
+  "split_counts": {
+    "myksomatoza": {
+      "train": 120,
+      "validation": 6,
+      "test": 6
+    },
+    "odgniecenia": {
+      "train": 120,
+      "validation": 6,
+      "test": 6
+    },
+    "swierzbowiec_uszny": {
+      "train": 120,
+      "validation": 6,
+      "test": 6
+    },
+    "wady_zgryzu": {
+      "train": 120,
+      "validation": 6,
+      "test": 6
+    },
+    "zdrowy": {
+      "train": 120,
+      "validation": 6,
+      "test": 6
+    }
+  },
+  "best_epoch": 8,
+  "train_accuracy": 0.33166666666666667,
+  "validation_accuracy": 0.3,
+  "test_accuracy": 0.3333333333333333,
+  "per_class_accuracy": {
+    "myksomatoza": 0.6666666666666666,
+    "odgniecenia": 0.5,
+    "swierzbowiec_uszny": 0.16666666666666666,
+    "wady_zgryzu": 0.3333333333333333,
+    "zdrowy": 0.0
+  },
+  "confusion_matrix": {
+    "myksomatoza": {
+      "myksomatoza": 4,
+      "odgniecenia": 1,
+      "swierzbowiec_uszny": 0,
+      "wady_zgryzu": 1,
+      "zdrowy": 0
+    },
+    "odgniecenia": {
+      "myksomatoza": 1,
+      "odgniecenia": 3,
+      "swierzbowiec_uszny": 0,
+      "wady_zgryzu": 2,
+      "zdrowy": 0
+    },
+    "swierzbowiec_uszny": {
+      "myksomatoza": 2,
+      "odgniecenia": 2,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 1,
+      "zdrowy": 0
+    },
+    "wady_zgryzu": {
+      "myksomatoza": 1,
+      "odgniecenia": 2,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 2,
+      "zdrowy": 0
+    },
+    "zdrowy": {
+      "myksomatoza": 1,
+      "odgniecenia": 4,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 0,
+      "zdrowy": 0
+    }
+  },
+  "export_path": "04_wynik_eksportu\\rabbit_disease_demo.pt",
+  "export_format": "torchscript",
+  "production_ready": false,
+  "production_blockers": [
+    "validation_accuracy 0.300 is below the minimum 0.700",
+    "test_accuracy 0.333 is below the minimum 0.700",
+    "at least one class has zero test accuracy"
+  ],
+  "sample_predictions": [
+    {
+      "file": "03_gotowe_do_treningu\\test\\myksomatoza\\000.jpg",
+      "expected": "myksomatoza",
+      "predicted": "odgniecenia"
+    },
+    {
+      "file": "03_gotowe_do_treningu\\test\\odgniecenia\\000.jpg",
+      "expected": "odgniecenia",
+      "predicted": "wady_zgryzu"
+    },
+    {
+      "file": "03_gotowe_do_treningu\\test\\swierzbowiec_uszny\\000.jpg",
+      "expected": "swierzbowiec_uszny",
+      "predicted": "odgniecenia"
+    },
+    {
+      "file": "03_gotowe_do_treningu\\test\\wady_zgryzu\\000.jpg",
+      "expected": "wady_zgryzu",
+      "predicted": "wady_zgryzu"
+    },
+    {
+      "file": "03_gotowe_do_treningu\\test\\zdrowy\\000.jpg",
+      "expected": "zdrowy",
+      "predicted": "odgniecenia"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Runtime
+Pillow>=11.0,<12.0
+torch>=2.9,<3.0
+
+# Test
+pytest>=8.0,<10.0
