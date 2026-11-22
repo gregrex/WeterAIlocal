@@ -26,6 +26,43 @@ def normalize_release_token(value: str) -> str:
     return normalized
 
 
+def _normalize_relative_directory(value: str) -> str:
+    normalized = value.replace("/", "\\").strip().strip("\\")
+    return normalized
+
+
+def validate_relative_directory_name(field_name: str, value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be a non-empty string")
+
+    normalized = _normalize_relative_directory(value)
+    if not normalized:
+        raise ValueError(f"{field_name} must not point to the project root")
+
+    candidate = Path(normalized)
+    if candidate.is_absolute():
+        raise ValueError(f"{field_name} must be a relative path inside the project root")
+    if any(part in {"..", "."} for part in candidate.parts):
+        raise ValueError(f"{field_name} must not contain '.' or '..' path segments")
+    return normalized
+
+
+def validate_distinct_relative_directories(field_values: Dict[str, str]) -> Dict[str, str]:
+    normalized_values = {
+        field_name: validate_relative_directory_name(field_name, value)
+        for field_name, value in field_values.items()
+    }
+
+    seen_directories: Dict[str, str] = {}
+    for field_name, normalized in normalized_values.items():
+        normalized_key = _normalize_relative_directory(normalized).lower()
+        previous = seen_directories.get(normalized_key)
+        if previous is not None:
+            raise ValueError(f"{field_name} must differ from {previous} to avoid destructive directory overlap")
+        seen_directories[normalized_key] = field_name
+    return normalized_values
+
+
 @dataclass(slots=True)
 class DemoConfig:
     project_root: Path
@@ -33,13 +70,13 @@ class DemoConfig:
     clean_dir_name: str = "02_przefiltrowane_ai"
     train_dir_name: str = "03_gotowe_do_treningu"
     output_dir_name: str = "04_wynik_eksportu"
-    clean_samples_per_class: int = 18
-    train_images_per_class: int = 48
-    validation_split: float = 0.2
-    test_split: float = 0.2
-    image_size: int = 64
+    clean_samples_per_class: int = 159
+    train_images_per_class: int = 320
+    validation_split: float = 0.1
+    test_split: float = 0.1
+    image_size: int = 224
     batch_size: int = 16
-    epochs: int = 6
+    epochs: int = 12
     learning_rate: float = 0.001
     hidden_units: int = 128
     seed: int = 42
@@ -51,6 +88,8 @@ class DemoConfig:
     model_version: str = "0.1.0"
     dataset_version: str = "auto"
     release_id: str = "auto"
+    archive_release_bundle: bool = False
+    package_release_bundle: bool = False
 
     def __post_init__(self) -> None:
         self.project_root = Path(self.project_root).resolve()
@@ -95,17 +134,25 @@ class DemoConfig:
         }.items():
             if not 0 <= value <= 1:
                 raise ValueError(f"{metric_name} must be between 0 and 1")
-        for field_name, value in {
+        normalized_directories = validate_distinct_relative_directories(
+            {
             "source_dir_name": self.source_dir_name,
             "clean_dir_name": self.clean_dir_name,
             "train_dir_name": self.train_dir_name,
             "output_dir_name": self.output_dir_name,
+            }
+        )
+        for field_name, value in normalized_directories.items():
+            setattr(self, field_name, value)
+        for field_name, value in {
             "model_version": self.model_version,
             "dataset_version": self.dataset_version,
             "release_id": self.release_id,
         }.items():
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{field_name} must be a non-empty string")
+            if any(character in value for character in "\\/\r\n\t"):
+                raise ValueError(f"{field_name} must not contain path separators or control characters")
 
     @property
     def source_root(self) -> Path:
@@ -124,6 +171,8 @@ class DemoConfig:
         return self.project_root / self.output_dir_name
 
     def split_root(self, split: str) -> Path:
+        if split not in SPLITS:
+            raise ValueError(f"split must be one of: {', '.join(SPLITS)}")
         return self.train_root / split
 
 
@@ -155,6 +204,17 @@ class TrainingMetrics:
 
 
 @dataclass(slots=True)
+class BusinessProcess:
+    key: str
+    name: str
+    required: bool
+    status: str
+    summary: str
+    outputs: List[str] = field(default_factory=list)
+    blockers: List[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class DemoSummary:
     device: str
     classes: List[str]
@@ -168,6 +228,7 @@ class DemoSummary:
     confusion_matrix: Dict[str, Dict[str, int]]
     export_path: str
     report_path: str
+    landing_page_path: str
     export_format: str
     model_version: str
     dataset_version: str
@@ -189,7 +250,17 @@ class DemoSummary:
     export_artifact_size_bytes: int
     production_ready: bool
     production_blockers: List[str]
+    history: List[Dict[str, float]]
     sample_predictions: List[Dict[str, object]]
+    business_processes: List[BusinessProcess] = field(default_factory=list)
+    required_processes_completed: int = 0
+    required_processes_total: int = 0
+    optional_processes_completed: int = 0
+    optional_processes_total: int = 0
+    registry_db_path: str | None = None
+    registry_run_id: str | None = None
+    archived_bundle_path: str | None = None
+    release_package_path: str | None = None
 
 
 @dataclass(slots=True)
@@ -214,6 +285,20 @@ class DatasetCleaningSummary:
     removed_duplicate_files: int
     removed_cross_category_conflicts: int
     cross_category_conflict_groups: List[List[str]]
+
+
+@dataclass(slots=True)
+class HealthCheckResult:
+    name: str
+    status: str
+    summary: str
+    details: Dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class DoctorSummary:
+    overall_status: str
+    checks: List[HealthCheckResult]
 
 
 def collect_runtime_metadata() -> Dict[str, object]:

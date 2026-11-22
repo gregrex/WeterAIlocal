@@ -99,7 +99,7 @@ def build_manifest_payload(
         "manifest_version": SUPPORTED_MANIFEST_VERSION,
         "classes": classes,
         "image_size": image_size,
-        "artifact_path": str(export_path.relative_to(project_root)),
+        "artifact_path": export_path.relative_to(project_root).as_posix(),
         "artifact_sha256": compute_sha256(export_path),
         "artifact_size_bytes": export_path.stat().st_size,
         "export_format": export_format,
@@ -148,6 +148,12 @@ def validate_manifest(raw_manifest: Dict[str, Any], output_root: Path) -> ModelM
     signature_algorithm = raw_manifest.get("signature_algorithm")
     manifest_signature = raw_manifest.get("manifest_signature")
     if signature_algorithm is None and manifest_signature is None:
+        if get_manifest_signing_key() is not None:
+            raise ValueError(
+                "Manifest signature is required when 'WETERAI_MANIFEST_SIGNING_KEY' is configured."
+            )
+        if raw_manifest.get("production_ready") is True:
+            raise ValueError("A production-ready manifest must include a verifiable signature.")
         normalized_signature_algorithm = None
         normalized_manifest_signature = None
     else:
@@ -196,7 +202,7 @@ def validate_manifest(raw_manifest: Dict[str, Any], output_root: Path) -> ModelM
     if not isinstance(artifact_size_bytes, int) or artifact_size_bytes <= 0:
         raise ValueError("Manifest field 'artifact_size_bytes' must be a positive integer.")
 
-    artifact_relative_path = Path(artifact_path_value)
+    artifact_relative_path = Path(artifact_path_value.replace("\\", "/"))
     if artifact_relative_path.is_absolute():
         raise ValueError("Manifest field 'artifact_path' must be relative.")
     if ".." in artifact_relative_path.parts:
@@ -278,14 +284,16 @@ def predict_image(
 
     tensor = image_path_to_tensor(image_path, manifest.image_size)
     batched_tensor = tensor.unsqueeze(0)
+    flipped_tensor = torch.flip(batched_tensor, dims=[3])
 
     if manifest.export_format == "onnx":
         session = model
         input_name = session.get_inputs()[0].name
-        logits = torch.from_numpy(session.run(None, {input_name: batched_tensor.numpy()})[0])
+        inference_batch = torch.cat([batched_tensor, flipped_tensor], dim=0)
+        logits = torch.from_numpy(session.run(None, {input_name: inference_batch.numpy()})[0]).mean(dim=0, keepdim=True)
     else:
         with torch.no_grad():
-            logits = model(batched_tensor)
+            logits = model(torch.cat([batched_tensor, flipped_tensor], dim=0)).mean(dim=0, keepdim=True)
 
     probabilities = torch.softmax(logits, dim=1).squeeze(0)
     best_index = int(torch.argmax(probabilities).item())

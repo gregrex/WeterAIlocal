@@ -1,6 +1,7 @@
 # Runtime
 Pillow>=11.0,<12.0
 torch>=2.9,<3.0
+torchvision>=0.24,<0.25
 
 # Test
 pytest>=8.0,<10.0

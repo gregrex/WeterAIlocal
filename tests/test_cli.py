@@ -90,13 +90,39 @@ def test_cli_scripts_complete_end_to_end(tmp_path: Path) -> None:
         "32",
         "--export-format",
         "torchscript",
+        "--archive-release",
+        "--package-release",
     )
     demo_header, demo_payload = parse_cli_output(demo_completed)
     assert demo_header == "DEMO COMPLETE"
     assert demo_payload["export_format"] == "torchscript"
+    assert demo_payload["archived_bundle_path"] == "04_wynik_eksportu/releases/0.1.0__01_surowe_z_bing_cleaned"
+    assert demo_payload["release_package_path"] == "04_wynik_eksportu/releases/0.1.0__01_surowe_z_bing_cleaned.zip"
+    assert demo_payload["required_processes_total"] == 4
+    assert demo_payload["optional_processes_completed"] == 4
+    assert demo_payload["registry_db_path"] == "04_wynik_eksportu/release_registry.sqlite"
+    assert demo_payload["registry_run_id"]
     assert "Training demo model" in demo_completed.stderr
     assert "Production ready:" in demo_completed.stderr
+    assert "Required processes:" in demo_completed.stderr
+    assert "Optional processes:" in demo_completed.stderr
+    assert "Release database:" in demo_completed.stderr
     assert "HTML report:" in demo_completed.stderr
+    assert "Archived bundle:" in demo_completed.stderr
+    assert "Release package:" in demo_completed.stderr
+
+    history_completed = run_cli(
+        "history.py",
+        "--output-dir",
+        str(tmp_path / "04_wynik_eksportu"),
+    )
+    history_header, history_payload = parse_cli_output(history_completed)
+    assert history_header == "HISTORY COMPLETE"
+    assert history_payload["history"]["run_count"] >= 1
+    assert history_payload["history"]["runs"][0]["release_id"] == demo_payload["release_id"]
+    assert history_payload["comparison"] is None
+    assert "Reading release history" in history_completed.stderr
+    assert "Database:" in history_completed.stderr
 
     predict_completed = run_cli(
         "predict.py",

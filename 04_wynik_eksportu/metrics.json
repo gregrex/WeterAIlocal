@@ -6,135 +6,95 @@
     "wady_zgryzu",
     "zdrowy"
   ],
-  "best_epoch": 8,
-  "train_loss": 1.4831203111012776,
-  "validation_loss": 1.520891261100769,
-  "train_accuracy": 0.33166666666666667,
-  "validation_accuracy": 0.3,
-  "test_accuracy": 0.3333333333333333,
+  "best_epoch": 1,
+  "train_loss": 1.6146598935127259,
+  "validation_loss": 1.6154566764831544,
+  "train_accuracy": 0.2,
+  "validation_accuracy": 0.2,
+  "test_accuracy": 0.2,
   "per_class_accuracy": {
-    "myksomatoza": 0.6666666666666666,
-    "odgniecenia": 0.5,
-    "swierzbowiec_uszny": 0.16666666666666666,
-    "wady_zgryzu": 0.3333333333333333,
+    "myksomatoza": 0.0,
+    "odgniecenia": 0.0,
+    "swierzbowiec_uszny": 1.0,
+    "wady_zgryzu": 0.0,
     "zdrowy": 0.0
   },
   "confusion_matrix": {
     "myksomatoza": {
-      "myksomatoza": 4,
-      "odgniecenia": 1,
-      "swierzbowiec_uszny": 0,
-      "wady_zgryzu": 1,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "odgniecenia": {
-      "myksomatoza": 1,
-      "odgniecenia": 3,
-      "swierzbowiec_uszny": 0,
-      "wady_zgryzu": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "swierzbowiec_uszny": {
-      "myksomatoza": 2,
-      "odgniecenia": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
-      "wady_zgryzu": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "wady_zgryzu": {
-      "myksomatoza": 1,
-      "odgniecenia": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
-      "wady_zgryzu": 2,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "zdrowy": {
-      "myksomatoza": 1,
-      "odgniecenia": 4,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
       "wady_zgryzu": 0,
       "zdrowy": 0
     }
   },
-  "image_size": 64,
+  "image_size": 16,
   "export_format": "torchscript",
+  "model_version": "0.1.0",
+  "dataset_version": "01_surowe_z_bing_cleaned",
+  "release_id": "0.1.0__01_surowe_z_bing_cleaned",
+  "training_duration_seconds": 1.897063900003559,
+  "train_sample_count": 40,
+  "validation_sample_count": 5,
+  "test_sample_count": 5,
+  "model_parameter_count": 1181605,
+  "train_samples_per_second": 21.085214894408647,
+  "torch_version": "2.9.1+cu128",
+  "python_version": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "cpu_count": 16,
+  "cuda_available": true,
+  "device_name": "NVIDIA GeForce RTX 5060 Ti",
+  "gpu_peak_memory_allocated_mb": 50.03662109375,
+  "gpu_peak_memory_reserved_mb": 70.0,
   "production_ready": false,
   "production_blockers": [
-    "validation_accuracy 0.300 is below the minimum 0.700",
-    "test_accuracy 0.333 is below the minimum 0.700",
+    "validation_accuracy 0.200 is below the minimum 0.700",
+    "test_accuracy 0.200 is below the minimum 0.700",
     "at least one class has zero test accuracy"
   ],
   "prediction_confidence_threshold": 0.6,
   "history": [
     {
       "epoch": 1.0,
-      "train_loss": 1.6115115833282472,
-      "train_accuracy": 0.20666666666666667,
-      "validation_loss": 1.6069393078486125,
-      "validation_accuracy": 0.23333333333333334
-    },
-    {
-      "epoch": 2.0,
-      "train_loss": 1.6029934883117676,
-      "train_accuracy": 0.24666666666666667,
-      "validation_loss": 1.5953950961430867,
-      "validation_accuracy": 0.2
-    },
-    {
-      "epoch": 3.0,
-      "train_loss": 1.57748504002889,
-      "train_accuracy": 0.27666666666666667,
-      "validation_loss": 1.5600706338882446,
-      "validation_accuracy": 0.13333333333333333
-    },
-    {
-      "epoch": 4.0,
-      "train_loss": 1.5521898873647053,
-      "train_accuracy": 0.29833333333333334,
-      "validation_loss": 1.560673761367798,
-      "validation_accuracy": 0.26666666666666666
-    },
-    {
-      "epoch": 5.0,
-      "train_loss": 1.5413901789983113,
-      "train_accuracy": 0.29833333333333334,
-      "validation_loss": 1.5485422531763713,
-      "validation_accuracy": 0.13333333333333333
-    },
-    {
-      "epoch": 6.0,
-      "train_loss": 1.5265513372421264,
-      "train_accuracy": 0.315,
-      "validation_loss": 1.5864237308502198,
-      "validation_accuracy": 0.26666666666666666
-    },
-    {
-      "epoch": 7.0,
-      "train_loss": 1.5295471541086834,
-      "train_accuracy": 0.28833333333333333,
-      "validation_loss": 1.5433035294214885,
-      "validation_accuracy": 0.26666666666666666
-    },
-    {
-      "epoch": 8.0,
-      "train_loss": 1.5077055644989015,
-      "train_accuracy": 0.31666666666666665,
-      "validation_loss": 1.520891261100769,
-      "validation_accuracy": 0.3
-    },
-    {
-      "epoch": 9.0,
-      "train_loss": 1.4916463406880696,
-      "train_accuracy": 0.32,
-      "validation_loss": 1.5217367966969808,
-      "validation_accuracy": 0.3333333333333333
-    },
-    {
-      "epoch": 10.0,
-      "train_loss": 1.4674812364578247,
-      "train_accuracy": 0.33666666666666667,
-      "validation_loss": 1.587167485555013,
-      "validation_accuracy": 0.26666666666666666
+      "epoch_duration_seconds": 1.8935971000028076,
+      "epoch_train_samples_per_second": 21.123817732896132,
+      "epoch_gpu_peak_memory_allocated_mb": 50.03662109375,
+      "epoch_gpu_peak_memory_reserved_mb": 70.0,
+      "train_loss": 1.6317477822303772,
+      "train_accuracy": 0.225,
+      "validation_loss": 1.6154566764831544,
+      "validation_accuracy": 0.2,
+      "learning_rate": 5e-05
     }
-  ]
+  ],
+  "export_artifact_size_bytes": 4812309
 }

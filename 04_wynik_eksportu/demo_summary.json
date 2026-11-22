@@ -8,120 +8,166 @@
     "zdrowy"
   ],
   "clean_counts": {
-    "myksomatoza": 30,
-    "odgniecenia": 30,
-    "swierzbowiec_uszny": 30,
-    "wady_zgryzu": 30,
-    "zdrowy": 30
+    "myksomatoza": 6,
+    "odgniecenia": 6,
+    "swierzbowiec_uszny": 6,
+    "wady_zgryzu": 6,
+    "zdrowy": 6
   },
   "split_counts": {
     "myksomatoza": {
-      "train": 120,
-      "validation": 6,
-      "test": 6
+      "train": 8,
+      "validation": 1,
+      "test": 1
     },
     "odgniecenia": {
-      "train": 120,
-      "validation": 6,
-      "test": 6
+      "train": 8,
+      "validation": 1,
+      "test": 1
     },
     "swierzbowiec_uszny": {
-      "train": 120,
-      "validation": 6,
-      "test": 6
+      "train": 8,
+      "validation": 1,
+      "test": 1
     },
     "wady_zgryzu": {
-      "train": 120,
-      "validation": 6,
-      "test": 6
+      "train": 8,
+      "validation": 1,
+      "test": 1
     },
     "zdrowy": {
-      "train": 120,
-      "validation": 6,
-      "test": 6
+      "train": 8,
+      "validation": 1,
+      "test": 1
     }
   },
-  "best_epoch": 8,
-  "train_accuracy": 0.33166666666666667,
-  "validation_accuracy": 0.3,
-  "test_accuracy": 0.3333333333333333,
+  "best_epoch": 1,
+  "train_accuracy": 0.2,
+  "validation_accuracy": 0.2,
+  "test_accuracy": 0.2,
   "per_class_accuracy": {
-    "myksomatoza": 0.6666666666666666,
-    "odgniecenia": 0.5,
-    "swierzbowiec_uszny": 0.16666666666666666,
-    "wady_zgryzu": 0.3333333333333333,
+    "myksomatoza": 0.0,
+    "odgniecenia": 0.0,
+    "swierzbowiec_uszny": 1.0,
+    "wady_zgryzu": 0.0,
     "zdrowy": 0.0
   },
   "confusion_matrix": {
     "myksomatoza": {
-      "myksomatoza": 4,
-      "odgniecenia": 1,
-      "swierzbowiec_uszny": 0,
-      "wady_zgryzu": 1,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "odgniecenia": {
-      "myksomatoza": 1,
-      "odgniecenia": 3,
-      "swierzbowiec_uszny": 0,
-      "wady_zgryzu": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
+      "swierzbowiec_uszny": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "swierzbowiec_uszny": {
-      "myksomatoza": 2,
-      "odgniecenia": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
-      "wady_zgryzu": 1,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "wady_zgryzu": {
-      "myksomatoza": 1,
-      "odgniecenia": 2,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
-      "wady_zgryzu": 2,
+      "wady_zgryzu": 0,
       "zdrowy": 0
     },
     "zdrowy": {
-      "myksomatoza": 1,
-      "odgniecenia": 4,
+      "myksomatoza": 0,
+      "odgniecenia": 0,
       "swierzbowiec_uszny": 1,
       "wady_zgryzu": 0,
       "zdrowy": 0
     }
   },
-  "export_path": "04_wynik_eksportu\\rabbit_disease_demo.pt",
+  "export_path": "04_wynik_eksportu/rabbit_disease_demo.pt",
+  "report_path": "04_wynik_eksportu/demo_report.html",
+  "landing_page_path": "04_wynik_eksportu/landing_page.html",
   "export_format": "torchscript",
+  "model_version": "0.1.0",
+  "dataset_version": "01_surowe_z_bing_cleaned",
+  "release_id": "0.1.0__01_surowe_z_bing_cleaned",
+  "training_duration_seconds": 1.897063900003559,
+  "train_sample_count": 40,
+  "validation_sample_count": 5,
+  "test_sample_count": 5,
+  "model_parameter_count": 1181605,
+  "train_samples_per_second": 21.085214894408647,
+  "torch_version": "2.9.1+cu128",
+  "python_version": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "cpu_count": 16,
+  "cuda_available": true,
+  "device_name": "NVIDIA GeForce RTX 5060 Ti",
+  "gpu_peak_memory_allocated_mb": 50.03662109375,
+  "gpu_peak_memory_reserved_mb": 70.0,
+  "export_artifact_size_bytes": 4812309,
   "production_ready": false,
   "production_blockers": [
-    "validation_accuracy 0.300 is below the minimum 0.700",
-    "test_accuracy 0.333 is below the minimum 0.700",
+    "validation_accuracy 0.200 is below the minimum 0.700",
+    "test_accuracy 0.200 is below the minimum 0.700",
     "at least one class has zero test accuracy"
+  ],
+  "history": [
+    {
+      "epoch": 1.0,
+      "epoch_duration_seconds": 1.8935971000028076,
+      "epoch_train_samples_per_second": 21.123817732896132,
+      "epoch_gpu_peak_memory_allocated_mb": 50.03662109375,
+      "epoch_gpu_peak_memory_reserved_mb": 70.0,
+      "train_loss": 1.6317477822303772,
+      "train_accuracy": 0.225,
+      "validation_loss": 1.6154566764831544,
+      "validation_accuracy": 0.2,
+      "learning_rate": 5e-05
+    }
   ],
   "sample_predictions": [
     {
-      "file": "03_gotowe_do_treningu\\test\\myksomatoza\\000.jpg",
+      "file": "03_gotowe_do_treningu/test/myksomatoza/000.jpg",
       "expected": "myksomatoza",
-      "predicted": "odgniecenia"
+      "predicted": "swierzbowiec_uszny",
+      "confidence": 0.2387087643146515,
+      "correct": false
     },
     {
-      "file": "03_gotowe_do_treningu\\test\\odgniecenia\\000.jpg",
+      "file": "03_gotowe_do_treningu/test/odgniecenia/000.jpg",
       "expected": "odgniecenia",
-      "predicted": "wady_zgryzu"
+      "predicted": "swierzbowiec_uszny",
+      "confidence": 0.23859967291355133,
+      "correct": false
     },
     {
-      "file": "03_gotowe_do_treningu\\test\\swierzbowiec_uszny\\000.jpg",
+      "file": "03_gotowe_do_treningu/test/swierzbowiec_uszny/000.jpg",
       "expected": "swierzbowiec_uszny",
-      "predicted": "odgniecenia"
+      "predicted": "swierzbowiec_uszny",
+      "confidence": 0.23873676359653473,
+      "correct": true
     },
     {
-      "file": "03_gotowe_do_treningu\\test\\wady_zgryzu\\000.jpg",
+      "file": "03_gotowe_do_treningu/test/wady_zgryzu/000.jpg",
       "expected": "wady_zgryzu",
-      "predicted": "wady_zgryzu"
+      "predicted": "swierzbowiec_uszny",
+      "confidence": 0.23856231570243835,
+      "correct": false
     },
     {
-      "file": "03_gotowe_do_treningu\\test\\zdrowy\\000.jpg",
+      "file": "03_gotowe_do_treningu/test/zdrowy/000.jpg",
       "expected": "zdrowy",
-      "predicted": "odgniecenia"
+      "predicted": "swierzbowiec_uszny",
+      "confidence": 0.23858672380447388,
+      "correct": false
     }
-  ]
+  ],
+  "archived_bundle_path": "04_wynik_eksportu/releases/0.1.0__01_surowe_z_bing_cleaned",
+  "release_package_path": "04_wynik_eksportu/releases/0.1.0__01_surowe_z_bing_cleaned.zip"
 }

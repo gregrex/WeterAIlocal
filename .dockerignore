@@ -1,0 +1,15 @@
+.git
+.github
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+01_surowe_z_bing_cleaned
+02_przefiltrowane_ai
+03_gotowe_do_treningu
+04_wynik_eksportu
+docs
+notebooks
+tests

@@ -9,7 +9,14 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from .contracts import TrainingMetrics, collect_runtime_metadata
-from .data_prep import FolderImageDataset
+from .data_prep import FolderImageDataset, image_path_to_tensor
+from .runtime import configure_runtime
+
+try:
+    from torchvision.models import ResNet18_Weights, resnet18
+except Exception:  # pragma: no cover - optional dependency path
+    ResNet18_Weights = None
+    resnet18 = None
 
 if TYPE_CHECKING:
     from .contracts import DemoConfig
@@ -19,27 +26,109 @@ def get_device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def build_model(config: DemoConfig, class_count: int) -> nn.Module:
-    return nn.Sequential(
-        nn.Conv2d(3, 16, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.MaxPool2d(2),
-        nn.Conv2d(16, 32, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.MaxPool2d(2),
-        nn.Conv2d(32, 64, kernel_size=3, padding=1),
-        nn.ReLU(),
-        nn.AdaptiveAvgPool2d((1, 1)),
-        nn.Flatten(),
-        nn.Linear(64, config.hidden_units),
-        nn.ReLU(),
-        nn.Dropout(0.25),
-        nn.Linear(config.hidden_units, class_count),
-    )
+class ConvBlock(nn.Module):
+    def __init__(self, in_channels: int, out_channels: int, *, pool: bool = True) -> None:
+        super().__init__()
+        layers: List[nn.Module] = [
+            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(out_channels),
+            nn.SiLU(),
+            nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(out_channels),
+            nn.SiLU(),
+        ]
+        if pool:
+            layers.append(nn.MaxPool2d(2))
+        self.block = nn.Sequential(*layers)
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.block(inputs)
 
 
-def evaluate_loss_and_accuracy(model: nn.Module, dataloader: DataLoader, device: torch.device) -> tuple[float, float]:
-    criterion = nn.CrossEntropyLoss()
+class RabbitDiseaseClassifier(nn.Module):
+    def __init__(self, hidden_units: int, class_count: int) -> None:
+        super().__init__()
+        self.features = nn.Sequential(
+            ConvBlock(3, 32),
+            ConvBlock(32, 64),
+            ConvBlock(64, 128),
+            ConvBlock(128, 256, pool=False),
+            nn.AdaptiveAvgPool2d((1, 1)),
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Dropout(0.35),
+            nn.Linear(256, hidden_units),
+            nn.SiLU(),
+            nn.Dropout(0.25),
+            nn.Linear(hidden_units, class_count),
+        )
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        features = self.features(inputs)
+        return self.classifier(features)
+
+
+def build_model(config: DemoConfig, class_count: int) -> tuple[nn.Module, List[float] | None, List[float] | None, str]:
+    if resnet18 is not None and ResNet18_Weights is not None and config.image_size >= 64:
+        try:
+            weights = ResNet18_Weights.DEFAULT
+            model = resnet18(weights=weights)
+            for parameter in model.parameters():
+                parameter.requires_grad = False
+            for parameter in model.layer3.parameters():
+                parameter.requires_grad = True
+            for parameter in model.layer4.parameters():
+                parameter.requires_grad = True
+            in_features = model.fc.in_features
+            model.fc = nn.Sequential(
+                nn.Dropout(0.3),
+                nn.Linear(in_features, config.hidden_units),
+                nn.SiLU(),
+                nn.Dropout(0.2),
+                nn.Linear(config.hidden_units, class_count),
+            )
+            transforms = weights.transforms()
+            return model, list(transforms.mean), list(transforms.std), "resnet18-transfer"
+        except Exception:
+            pass
+
+    return RabbitDiseaseClassifier(config.hidden_units, class_count), None, None, "compact-cnn"
+
+
+def compute_channel_stats(dataset: FolderImageDataset) -> tuple[List[float], List[float]]:
+    mean = torch.zeros(3, dtype=torch.float64)
+    std = torch.zeros(3, dtype=torch.float64)
+    sample_count = 0
+
+    for image_path, _ in dataset.samples:
+        tensor = image_path_to_tensor(image_path, dataset.image_size)
+        flattened = tensor.view(3, -1).to(dtype=torch.float64)
+        mean += flattened.mean(dim=1)
+        std += flattened.std(dim=1, unbiased=False)
+        sample_count += 1
+
+    if sample_count == 0:
+        raise ValueError("Cannot compute channel statistics for an empty dataset")
+
+    mean = mean / sample_count
+    std = torch.clamp(std / sample_count, min=1e-6)
+    return mean.tolist(), std.tolist()
+
+
+def predict_logits(model: nn.Module, inputs: torch.Tensor, *, use_tta: bool) -> torch.Tensor:
+    logits = [model(inputs)]
+    if use_tta:
+        logits.append(model(torch.flip(inputs, dims=[3])))
+    return torch.stack(logits, dim=0).mean(dim=0)
+
+
+def evaluate_loss_and_accuracy(
+    model: nn.Module,
+    dataloader: DataLoader,
+    device: torch.device,
+    criterion: nn.Module,
+) -> tuple[float, float]:
     model.eval()
     running_loss = 0.0
     correct = 0
@@ -49,7 +138,7 @@ def evaluate_loss_and_accuracy(model: nn.Module, dataloader: DataLoader, device:
         for inputs, labels in dataloader:
             inputs = inputs.to(device)
             labels = labels.to(device)
-            outputs = model(inputs)
+            outputs = predict_logits(model, inputs, use_tta=True)
             loss = criterion(outputs, labels)
             running_loss += loss.item() * labels.size(0)
             predictions = outputs.argmax(dim=1)
@@ -81,7 +170,7 @@ def evaluate_test_set(
         for inputs, labels in dataloader:
             inputs = inputs.to(device)
             labels = labels.to(device)
-            outputs = model(inputs)
+            outputs = predict_logits(model, inputs, use_tta=True)
             predictions = outputs.argmax(dim=1)
 
             for label, prediction in zip(labels.tolist(), predictions.tolist()):
@@ -103,24 +192,56 @@ def evaluate_test_set(
 
 
 def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, List[str], str, TrainingMetrics]:
+    configure_runtime(config.seed)
     device = get_device()
     classes = list(classes)
 
-    train_dataset = FolderImageDataset(config.split_root("train"), classes, config.image_size)
-    validation_dataset = FolderImageDataset(config.split_root("validation"), classes, config.image_size)
-    test_dataset = FolderImageDataset(config.split_root("test"), classes, config.image_size)
+    model, normalize_mean, normalize_std, model_recipe = build_model(config, len(classes))
+    if normalize_mean is None or normalize_std is None:
+        train_stats_dataset = FolderImageDataset(config.split_root("train"), classes, config.image_size)
+        normalize_mean, normalize_std = compute_channel_stats(train_stats_dataset)
+    train_dataset = FolderImageDataset(
+        config.split_root("train"),
+        classes,
+        config.image_size,
+        augment=True,
+        normalize_mean=normalize_mean,
+        normalize_std=normalize_std,
+    )
+    validation_dataset = FolderImageDataset(
+        config.split_root("validation"),
+        classes,
+        config.image_size,
+        normalize_mean=normalize_mean,
+        normalize_std=normalize_std,
+    )
+    test_dataset = FolderImageDataset(
+        config.split_root("test"),
+        classes,
+        config.image_size,
+        normalize_mean=normalize_mean,
+        normalize_std=normalize_std,
+    )
 
     train_loader = DataLoader(train_dataset, batch_size=config.batch_size, shuffle=True)
     validation_loader = DataLoader(validation_dataset, batch_size=config.batch_size, shuffle=False)
     test_loader = DataLoader(test_dataset, batch_size=config.batch_size, shuffle=False)
 
-    model = build_model(config, len(classes)).to(device)
-    optimizer = torch.optim.Adam(
-        model.parameters(),
-        lr=config.learning_rate,
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    optimizer_learning_rate = min(config.learning_rate, 0.0003) if model_recipe == "resnet18-transfer" else config.learning_rate
+    model = model.to(device)
+    optimizer = torch.optim.AdamW(
+        trainable_parameters,
+        lr=optimizer_learning_rate,
         weight_decay=config.weight_decay,
     )
-    criterion = nn.CrossEntropyLoss()
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=max(config.epochs, 1),
+        eta_min=optimizer_learning_rate * 0.05,
+    )
+    criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
+    evaluation_criterion = nn.CrossEntropyLoss()
 
     best_epoch = 1
     best_state = copy.deepcopy(model.state_dict())
@@ -128,6 +249,7 @@ def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, 
     history: List[Dict[str, float]] = []
     training_started = time.perf_counter()
     cuda_available = torch.cuda.is_available()
+    scaler = torch.amp.GradScaler("cuda", enabled=cuda_available)
     if cuda_available:
         torch.cuda.reset_peak_memory_stats(device)
 
@@ -143,11 +265,15 @@ def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, 
         for inputs, labels in train_loader:
             inputs = inputs.to(device)
             labels = labels.to(device)
-            optimizer.zero_grad()
-            outputs = model(inputs)
-            loss = criterion(outputs, labels)
-            loss.backward()
-            optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast(device_type=device.type, enabled=cuda_available):
+                outputs = model(inputs)
+                loss = criterion(outputs, labels)
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            scaler.step(optimizer)
+            scaler.update()
 
             running_loss += loss.item() * labels.size(0)
             predictions = outputs.argmax(dim=1)
@@ -156,7 +282,13 @@ def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, 
 
         train_loss = running_loss / total if total else 0.0
         train_accuracy = correct / total if total else 0.0
-        validation_loss, validation_accuracy = evaluate_loss_and_accuracy(model, validation_loader, device)
+        validation_loss, validation_accuracy = evaluate_loss_and_accuracy(
+            model,
+            validation_loader,
+            device,
+            evaluation_criterion,
+        )
+        scheduler.step()
         epoch_duration_seconds = time.perf_counter() - epoch_started
         epoch_gpu_peak_memory_allocated_mb = (
             torch.cuda.max_memory_allocated(device) / (1024 * 1024) if cuda_available else 0.0
@@ -175,6 +307,7 @@ def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, 
                 "train_accuracy": train_accuracy,
                 "validation_loss": validation_loss,
                 "validation_accuracy": validation_accuracy,
+                "learning_rate": optimizer.param_groups[0]["lr"],
             }
         )
 
@@ -185,8 +318,26 @@ def train_model(config: DemoConfig, classes: Sequence[str]) -> tuple[nn.Module, 
 
     training_duration_seconds = time.perf_counter() - training_started
     model.load_state_dict(best_state)
-    final_train_loss, final_train_accuracy = evaluate_loss_and_accuracy(model, train_loader, device)
-    final_validation_loss, final_validation_accuracy = evaluate_loss_and_accuracy(model, validation_loader, device)
+    evaluation_train_dataset = FolderImageDataset(
+        config.split_root("train"),
+        classes,
+        config.image_size,
+        normalize_mean=normalize_mean,
+        normalize_std=normalize_std,
+    )
+    evaluation_train_loader = DataLoader(evaluation_train_dataset, batch_size=config.batch_size, shuffle=False)
+    final_train_loss, final_train_accuracy = evaluate_loss_and_accuracy(
+        model,
+        evaluation_train_loader,
+        device,
+        evaluation_criterion,
+    )
+    final_validation_loss, final_validation_accuracy = evaluate_loss_and_accuracy(
+        model,
+        validation_loader,
+        device,
+        evaluation_criterion,
+    )
     test_accuracy, per_class_accuracy, confusion_matrix = evaluate_test_set(model, test_loader, classes, device)
     model_parameter_count = sum(parameter.numel() for parameter in model.parameters())
     train_samples_per_second = (len(train_dataset) * config.epochs) / training_duration_seconds if training_duration_seconds else 0.0

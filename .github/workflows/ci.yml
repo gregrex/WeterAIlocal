@@ -23,8 +23,55 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Run environment doctor
+        run: python doctor.py --project-root . --skip-source-dataset --skip-output-artifacts --strict
+
       - name: Run unit and integration tests
         run: python -m pytest -q
 
       - name: Run CLI smoke test
         run: python -m pytest tests/test_cli.py -q
+
+      - name: Generate demo release bundle
+        run: |
+          export WETERAI_CI_ROOT="${{ runner.temp }}/weterai-ci-smoke"
+          rm -rf "$WETERAI_CI_ROOT"
+          mkdir -p "$WETERAI_CI_ROOT"
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          
+          categories = (
+              "myksomatoza",
+              "odgniecenia",
+              "swierzbowiec_uszny",
+              "wady_zgryzu",
+              "zdrowy",
+          )
+          root = Path("${{ runner.temp }}") / "weterai-ci-smoke" / "01_surowe_z_bing"
+          for class_index, category in enumerate(categories):
+              category_dir = root / category
+              category_dir.mkdir(parents=True, exist_ok=True)
+              for image_index in range(10):
+                  Image.new(
+                      "RGB",
+                      (32, 32),
+                      color=(
+                          (class_index * 40) % 255,
+                          (image_index * 25) % 255,
+                          (class_index * 70) % 255,
+                      ),
+                  ).save(category_dir / f"{image_index:03d}.jpg")
+          PY
+          python clean_data.py --project-root "$WETERAI_CI_ROOT"
+          python demo.py --project-root "$WETERAI_CI_ROOT" --source-dir 01_surowe_z_bing_cleaned --clean-samples-per-class 6 --train-images-per-class 8 --image-size 16 --batch-size 4 --epochs 1 --hidden-units 32 --export-format torchscript --archive-release --package-release
+
+      - name: Upload demo release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: weterailocal-demo-release
+          path: |
+            ${{ runner.temp }}/weterai-ci-smoke/04_wynik_eksportu/releases/*.zip
+            ${{ runner.temp }}/weterai-ci-smoke/04_wynik_eksportu/demo_report.html
+            ${{ runner.temp }}/weterai-ci-smoke/04_wynik_eksportu/landing_page.html
+            ${{ runner.temp }}/weterai-ci-smoke/04_wynik_eksportu/demo_summary.json

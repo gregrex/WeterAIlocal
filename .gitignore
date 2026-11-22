@@ -1,0 +1,25 @@
+__pycache__/
+.pytest_cache/
+01_surowe_z_bing_cleaned/
+02_przefiltrowane_ai/
+03_gotowe_do_treningu/
+04_wynik_eksportu/
+.env
+
+# Workspace audit & secret exclusions
+_AUDYT_PORZADKOWANIA/
+.playwright-mcp/
+.env
+.env.local
+.env.prod
+.env.staging
+.env.production
+.env.ai-safety.local
+deploy/**/.env
+deploy/**/.env.production
+deploy/**/.env.api.production
+deploy/**/.env.web.production
+deploy/**/.env.9sek.prod
+deploy/**/relay-api-key
+infra/**/.env
+infra/**/.env.production

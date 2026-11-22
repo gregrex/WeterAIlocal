@@ -1,53 +1,63 @@
-# Plan naprawczy
+# Plan naprawczy - status koncowy
 
-## Etap 1 - krytyczne bezpieczenstwo
+## Zrealizowane etapy
 
-- walidacja manifestu modelu
-- ochrona przed traversal w `artifact_path`
-- spojny kontrakt eksport/inferencja dla TorchScript i ONNX
+### Etap 1 - krytyczne bezpieczenstwo
 
-## Etap 2 - walidacje
+- walidacja manifestu modelu,
+- ochrona przed traversal w `artifact_path`,
+- spojny kontrakt eksport / inferencja dla TorchScript i ONNX.
 
-- walidacja danych wejsciowych CLI i artefaktow
-- walidacja struktury datasetu przed treningiem
-- walidacja srodowiska zaleznosci opcjonalnych
+### Etap 2 - walidacje i wejscia
 
-## Etap 3 - testy jednostkowe i integracyjne
+- walidacja danych wejsciowych CLI i artefaktow,
+- walidacja struktury datasetu przed treningiem,
+- walidacja zaleznosci runtime,
+- utwardzenie nazw katalogow i zakaz overlapow poza samym `DemoConfig`.
 
-- manifest i inferencja
-- edge-case'y splitow i datasetu
-- testy bledow konfiguracyjnych
+### Etap 3 - testy i scenariusze end-to-end
 
-## Etap 4 - scenariusze end-to-end
+- testy manifestu, inferencji, splitow i edge-case'ow konfiguracji,
+- smoke flow dla `audit_data.py`, `clean_data.py`, `demo.py`, `predict.py`,
+- finalna pelna walidacja `pytest`, `doctor.py` i Docker build.
 
-- uruchomienie `audit_data.py`
-- uruchomienie `clean_data.py`
-- uruchomienie `demo.py` na syntetycznych danych
-- uruchomienie `predict.py` na wyeksportowanym modelu
+### Etap 4 - architektura i utrzymanie
 
-## Etap 5 - refaktoryzacja architektury
+- wydzielenie kontraktow, data prep, training, artifacts, runtime i reporting,
+- pozostawienie `pipeline.py` jako stabilnej warstwy publicznej,
+- zachowanie zgodnosci z architektura produktu CLI/ML.
 
-- wydzielenie warstwy manifestu i walidacji
-- wydzielenie pomocniczych walidatorow konfiguracji i srodowiska
-- wydzielenie kontraktow danych do modulu wspolnego
-- ograniczenie odpowiedzialnosci `pipeline.py`, ktory byl monolitem logicznym
+### Etap 5 - UX i warstwa prezentacyjna
 
-## Etap 6 - UX
+- czytelny UX CLI,
+- przyjazne bledy operatorskie,
+- dashboard HTML i landing page gotowe do demo / odbioru.
 
-Projekt nie ma interfejsu web/mobile. Etap UX dotyczy:
-- ergonomii CLI,
-- spojnosc komunikatow bledow,
-- czytelnosci artefaktow JSON,
-- instrukcji uruchomienia i szybkiego onboardingu.
+### Etap 6 - deploy readiness
 
-## Etap 7 - dane i konfiguracja
+- `doctor.py` jako preflight i healthcheck,
+- `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`,
+- minimalny CI z testami i smoke flow.
 
-- jawny plik zaleznosci
-- polityka wersji artefaktow
-- separacja danych eksperymentalnych i wynikowych
+### Etap 7 - jakosc modelu
 
-## Etap 8 - CI/CD i deploy
+- transfer learning `resnet18`,
+- lepszy preprocessing i augmentacja,
+- TTA w ewaluacji i inferencji,
+- produkcyjny baseline wpisany do domyslnej konfiguracji.
 
-- pipeline `restore -> test -> smoke`
-- opcjonalnie Docker dla reprodukowalnosci srodowiska
-- release checklist i wersjonowanie artefaktow
+## Finalny baseline release'u
+
+- `clean_samples_per_class = 159`
+- `train_images_per_class = 320`
+- `validation_split = 0.1`
+- `test_split = 0.1`
+- `image_size = 224`
+- `batch_size = 16`
+- `epochs = 12`
+- `hidden_units = 128`
+- `export_format = torchscript`
+
+## Wynik koncowy
+
+Plan naprawczy zostal zrealizowany. Repozytorium jest production-ready **w granicach aktualnego produktu**: lokalnego pipeline'u ML/CLI z artefaktami HTML i JSON, a nie systemu webowego z kontami.

@@ -1,0 +1,22 @@
+services:
+  weterai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WETERAI_PRECACHE_RESNET18: ${WETERAI_PRECACHE_RESNET18:-0}
+    image: weterailocal:latest
+    init: true
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      WETERAI_MANIFEST_SIGNING_KEY: ${WETERAI_MANIFEST_SIGNING_KEY:-}
+    command: ["python", "doctor.py", "--project-root", ".", "--skip-output-artifacts"]
+    healthcheck:
+      test: ["CMD", "python", "doctor.py", "--project-root", ".", "--skip-source-dataset", "--skip-output-artifacts", "--strict"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: "no"

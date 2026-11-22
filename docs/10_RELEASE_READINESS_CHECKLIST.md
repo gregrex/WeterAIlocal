@@ -1,14 +1,22 @@
 # Release readiness checklist
 
 - [x] Testy `pytest` przechodza lokalnie
+- [x] `doctor.py --strict` zwraca status `ok`
+- [x] Docker image buduje sie poprawnie
 - [x] Manifest modelu jest walidowany przed ladowaniem
 - [x] Sciezka artefaktu nie moze opuscic katalogu wyjscia
 - [x] Inferencja waliduje prog pewnosci
-- [x] Eksport i inferencja sa spojne dla TorchScript / ONNX
-- [x] Istnieje jawny plik zaleznosci
+- [x] Inferencja i ewaluacja sa spojne dla TorchScript / ONNX
+- [x] Istnieje jawny plik zaleznosci runtime, wlacznie z `torchvision`
 - [x] Istnieje README i instrukcja bootstrapu
+- [x] Istnieje operatorski preflight `doctor.py`
 - [x] Istnieje lokalny smoke test CLI
 - [x] Istnieje CI ze smoke testem
-- [x] Artefakty maja wersjonowanie i checksumy
-- [x] Artefakty moga byc opcjonalnie podpisywane kluczem spoza repo
+- [x] Istnieje CI z preflightem `doctor.py`
+- [x] Artefakty maja wersjonowanie, checksumy i opcjonalny podpis HMAC
 - [x] Notebooki sa odseparowane od sciezki produkcyjnej
+- [x] Konfiguracja odrzuca traversal i overlap katalogow
+- [x] Repo ma Dockerfile, Compose, `.dockerignore` i `.env.example`
+- [x] Produkt generuje dashboard HTML i landing page do demo / odbioru
+- [x] Domyslny baseline release'u przechodzi quality gates
+- [x] Aktualny release bundle ma `production_ready = true`

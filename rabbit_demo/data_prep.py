@@ -12,17 +12,32 @@ from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
 import torch
 from torch.utils.data import Dataset
 
-from .contracts import DatasetAuditSummary, DatasetCleaningSummary
+from .contracts import DatasetAuditSummary, DatasetCleaningSummary, validate_distinct_relative_directories, validate_relative_directory_name
+from .runtime import configure_runtime
 
 if TYPE_CHECKING:
     from .contracts import DemoConfig
 
 
 class FolderImageDataset(Dataset[tuple[torch.Tensor, int]]):
-    def __init__(self, root: Path, classes: Sequence[str], image_size: int) -> None:
+    def __init__(
+        self,
+        root: Path,
+        classes: Sequence[str],
+        image_size: int,
+        *,
+        augment: bool = False,
+        normalize_mean: Sequence[float] | None = None,
+        normalize_std: Sequence[float] | None = None,
+    ) -> None:
         self.image_size = image_size
+        self.augment = augment
         self.classes = list(classes)
         self.class_to_index = {name: index for index, name in enumerate(self.classes)}
+        if (normalize_mean is None) != (normalize_std is None):
+            raise ValueError("normalize_mean and normalize_std must be provided together")
+        self.normalize_mean = torch.tensor(normalize_mean, dtype=torch.float32).view(3, 1, 1) if normalize_mean is not None else None
+        self.normalize_std = torch.tensor(normalize_std, dtype=torch.float32).view(3, 1, 1) if normalize_std is not None else None
         self.samples: List[tuple[Path, int]] = []
 
         for category in self.classes:
@@ -39,19 +54,39 @@ class FolderImageDataset(Dataset[tuple[torch.Tensor, int]]):
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
         image_path, label = self.samples[index]
-        return image_path_to_tensor(image_path, self.image_size), label
+        tensor = image_path_to_tensor(image_path, self.image_size, augment=self.augment)
+        if self.normalize_mean is not None and self.normalize_std is not None:
+            tensor = (tensor - self.normalize_mean) / self.normalize_std
+        return tensor, label
 
 
-def load_rgb_image(path: Path, image_size: int):
+def _open_rgb_image(path: Path) -> Image.Image:
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
-        image = image.convert("RGB")
-        image = image.resize((image_size, image_size))
-        return torch.tensor(list(image.getdata()), dtype=torch.uint8).reshape(image_size, image_size, 3).numpy()
+        return image.convert("RGB")
 
 
-def image_path_to_tensor(path: Path, image_size: int) -> torch.Tensor:
-    image = load_rgb_image(path, image_size)
+def _fit_image(image: Image.Image, image_size: int) -> Image.Image:
+    return ImageOps.pad(
+        image,
+        (image_size, image_size),
+        method=Image.Resampling.BILINEAR,
+        color=(16, 16, 16),
+        centering=(0.5, 0.5),
+    )
+
+
+def load_rgb_image(path: Path, image_size: int, *, augment: bool = False):
+    image = _open_rgb_image(path)
+    if augment:
+        image = augment_image_object(image, image_size)
+    else:
+        image = _fit_image(image, image_size)
+    return torch.tensor(list(image.getdata()), dtype=torch.uint8).reshape(image_size, image_size, 3).numpy()
+
+
+def image_path_to_tensor(path: Path, image_size: int, *, augment: bool = False) -> torch.Tensor:
+    image = load_rgb_image(path, image_size, augment=augment)
     return torch.from_numpy(image).permute(2, 0, 1).float() / 255.0
 
 
@@ -147,8 +182,7 @@ def compute_split_sizes(total: int, validation_split: float, test_split: float) 
 
 
 def prepare_demo_data(config: DemoConfig, categories: Sequence[str], splits: Sequence[str]) -> tuple[Dict[str, int], Dict[str, Dict[str, int]]]:
-    random.seed(config.seed)
-    torch.manual_seed(config.seed)
+    configure_runtime(config.seed)
     ensure_structure(config, categories, splits)
     validate_source_dataset(config, categories)
 
@@ -182,6 +216,7 @@ def prepare_demo_data(config: DemoConfig, categories: Sequence[str], splits: Seq
 def validate_source_dataset(config: DemoConfig, categories: Sequence[str]) -> Dict[str, int]:
     valid_counts: Dict[str, int] = {}
     errors: List[str] = []
+    hash_categories: Dict[str, set[str]] = {}
 
     for category in categories:
         category_dir = config.source_root / category
@@ -189,13 +224,26 @@ def validate_source_dataset(config: DemoConfig, categories: Sequence[str]) -> Di
             errors.append(f"missing source category directory '{category}'")
             continue
 
-        deduplicated_hashes = {compute_file_hash(image_path) for image_path in iter_valid_source_images(category_dir)}
+        deduplicated_hashes: set[str] = set()
+        for image_path in iter_valid_source_images(category_dir):
+            file_hash = compute_file_hash(image_path)
+            deduplicated_hashes.add(file_hash)
+            hash_categories.setdefault(file_hash, set()).add(category)
         valid_counts[category] = len(deduplicated_hashes)
         if len(deduplicated_hashes) < config.clean_samples_per_class:
             errors.append(
                 f"category '{category}' has only {len(deduplicated_hashes)} unique valid images; "
                 f"requires at least {config.clean_samples_per_class}"
             )
+
+    conflicting_categories = sorted(
+        {category for category_set in hash_categories.values() if len(category_set) > 1 for category in category_set}
+    )
+    if conflicting_categories:
+        errors.append(
+            "identical image content appears in multiple source categories: "
+            + ", ".join(conflicting_categories)
+        )
 
     if errors:
         raise ValueError("Source dataset validation failed: " + "; ".join(errors))
@@ -261,31 +309,45 @@ def copy_split_images(source_images: Sequence[Path], target_dir: Path) -> None:
         shutil.copy2(source_path, target_dir / f"{index:03d}{source_path.suffix.lower()}")
 
 
-def augment_image(source_path: Path, variant_index: int, image_size: int) -> Image.Image:
-    with Image.open(source_path) as image:
-        image = ImageOps.exif_transpose(image)
-        image = image.convert("RGB")
-        image = image.resize((image_size, image_size))
-
+def augment_image_object(image: Image.Image, image_size: int, *, variant_index: int | None = None) -> Image.Image:
+    if variant_index is None:
+        if random.random() < 0.5:
+            image = ImageOps.mirror(image)
+        if random.random() < 0.2:
+            image = ImageOps.flip(image)
+        if random.random() < 0.35:
+            image = ImageOps.autocontrast(image)
+        rotation = random.uniform(-18.0, 18.0)
+        brightness = random.uniform(0.88, 1.14)
+        contrast = random.uniform(0.9, 1.15)
+        sharpness = random.uniform(0.9, 1.18)
+    else:
         if variant_index % 2:
             image = ImageOps.mirror(image)
+        if variant_index % 7 == 0:
+            image = ImageOps.flip(image)
         if variant_index % 3 == 0:
             image = ImageOps.autocontrast(image)
+        rotation = (-18, -12, -6, 0, 6, 12, 18)[variant_index % 7]
+        brightness = (0.88, 0.94, 1.0, 1.06, 1.12)[variant_index % 5]
+        contrast = (0.9, 1.0, 1.08, 1.15)[variant_index % 4]
+        sharpness = (0.9, 1.0, 1.08, 1.15)[variant_index % 4]
 
-        rotation = (-15, -8, 0, 8, 15)[variant_index % 5]
-        image = image.rotate(rotation)
+    image = image.rotate(rotation, resample=Image.Resampling.BILINEAR, fillcolor=(16, 16, 16))
+    image = ImageEnhance.Brightness(image).enhance(brightness)
+    image = ImageEnhance.Contrast(image).enhance(contrast)
+    image = ImageEnhance.Sharpness(image).enhance(sharpness)
+    return _fit_image(image, image_size)
 
-        brightness = (0.86, 0.94, 1.0, 1.08, 1.16)[variant_index % 5]
-        contrast = (0.9, 1.0, 1.1)[variant_index % 3]
-        sharpness = (0.9, 1.0, 1.15)[variant_index % 3]
-        image = ImageEnhance.Brightness(image).enhance(brightness)
-        image = ImageEnhance.Contrast(image).enhance(contrast)
-        image = ImageEnhance.Sharpness(image).enhance(sharpness)
-        return image
+
+def augment_image(source_path: Path, variant_index: int, image_size: int) -> Image.Image:
+    return augment_image_object(_open_rgb_image(source_path), image_size, variant_index=variant_index)
 
 
 def audit_source_data(project_root: Path, categories: Sequence[str], source_dir_name: str = "01_surowe_z_bing"):
-    source_root = Path(project_root).resolve() / source_dir_name
+    project_root = Path(project_root).resolve()
+    source_dir_name = validate_relative_directory_name("source_dir_name", source_dir_name)
+    source_root = project_root / source_dir_name
     category_counts: Dict[str, Dict[str, int]] = {}
     file_hashes: Dict[str, List[str]] = {}
     total_files = 0
@@ -332,6 +394,14 @@ def clean_source_data(
     cleaned_dir_name: str = "01_surowe_z_bing_cleaned",
 ):
     project_root = Path(project_root).resolve()
+    normalized_directories = validate_distinct_relative_directories(
+        {
+            "source_dir_name": source_dir_name,
+            "cleaned_dir_name": cleaned_dir_name,
+        }
+    )
+    source_dir_name = normalized_directories["source_dir_name"]
+    cleaned_dir_name = normalized_directories["cleaned_dir_name"]
     source_root = project_root / source_dir_name
     cleaned_root = project_root / cleaned_dir_name
     clear_directory(cleaned_root)

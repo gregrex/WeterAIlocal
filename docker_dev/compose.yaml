@@ -1,0 +1,36 @@
+name: current-weterailocal-docker-dev
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker_dev/Dockerfile
+    working_dir: /workspace/project
+    user: "0:0"
+    environment:
+      HOME: /home/developer
+      NUGET_PACKAGES: /home/developer/.nuget/packages
+      DOTNET_CLI_HOME: /home/developer
+    volumes:
+      - ..:/workspace/project
+      - current_weterailocal_cache:/home/developer/.cache
+      - current_weterailocal_home:/home/developer/.local
+      - current_weterailocal_nuget:/home/developer/.nuget/packages
+      - current_weterailocal_node_modules:/workspace/project/node_modules
+    stdin_open: true
+    tty: true
+    init: true
+    networks: [current_weterailocal_dev]
+networks:
+  current_weterailocal_dev:
+    name: current-weterailocal-docker-dev
+    ipam:
+      config:
+        - subnet: 10.241.19.0/24
+volumes:
+  current_weterailocal_cache:
+  current_weterailocal_home:
+  current_weterailocal_nuget:
+  current_weterailocal_node_modules:
+
+
+

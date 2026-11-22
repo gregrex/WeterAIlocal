@@ -1,77 +1,72 @@
-# Audyt startowy
+# Audyt startowy i stan koncowy
 
-## Stan repozytorium
+## Rzeczywista architektura produktu
 
-Projekt jest lokalnym pipeline'em ML w Pythonie do klasyfikacji chorob krolikow na podstawie obrazow. Repozytorium nie zawiera warstwy web, mobile, API HTTP, bazy danych, Dockera ani pipeline'u CI/CD. Rdzen logiki znajduje sie w `rabbit_demo\pipeline.py`, a skrypty `audit_data.py`, `clean_data.py`, `demo.py` i `predict.py` sa cienkimi wrapperami CLI.
+Projekt jest lokalnym pipeline'em ML/CLI do klasyfikacji chorob krolikow na podstawie obrazow. Repozytorium **nie** jest aplikacja webowa ani systemem z kontami uzytkownikow, backendem HTTP, baza danych czy panelem administratora. Warstwa produktu i UX to:
 
-## Moduly
+- skrypty CLI (`audit_data.py`, `clean_data.py`, `demo.py`, `predict.py`, `doctor.py`),
+- artefakty JSON,
+- statyczny dashboard release'u `demo_report.html`,
+- statyczny landing/demo page `landing_page.html`.
 
-- `rabbit_demo\contracts.py` - kontrakty danych, konfiguracja i stale domenowe
-- `rabbit_demo\pipeline.py` - publiczna orkiestracja i stabilne wrappery API
-- `rabbit_demo\data_prep.py` - przygotowanie danych, audyt i czyszczenie datasetu
-- `rabbit_demo\training.py` - trening, ewaluacja i quality gates
-- `rabbit_demo\artifacts.py` - eksport, walidacja manifestu i inferencja
-- `rabbit_demo\__init__.py` - eksport publicznych funkcji bibliotecznych
-- `tests\test_pipeline.py` - testy jednostkowe i integracyjne pipeline'u
-- `01_*`, `02_*`, `03_*`, `04_*` - dane wejsciowe i artefakty generowane przez pipeline
-- `notebooks\*.ipynb` - eksperymenty, odseparowane od produkcyjnego przeplywu
+To ograniczenie jest celowe i zgodne z obecna architektura. Produkcyjna gotowosc zostala doprowadzona **w granicach tego produktu**, bez dopisywania sztucznych warstw SaaS.
 
-## Najwazniejsze ustalenia
+## Co wykazal audyt startowy
 
-### Krytyczne
+### Dzialalo
 
-1. **Niespojny kontrakt eksport/inferencja** - eksport mogl przejsc w ONNX, podczas gdy inferencja obslugiwala tylko TorchScript. **Naprawiono.**
-2. **Brak walidacji `model_manifest.json` i sciezki artefaktu** - mozliwa byla podmiana manifestu i zaladowanie nieoczekiwanego pliku spoza katalogu wyjscia. **Naprawiono.**
+1. audyt, czyszczenie, trening, eksport i inferencja CLI,
+2. manifest artefaktu i bezpieczne ladowanie modelu,
+3. testy jednostkowe, integracyjne i smoke test CLI,
+4. podstawowy CI,
+5. Docker / Compose,
+6. generowanie statycznego dashboardu i landing page.
 
-### Wysokie
+### Wymagalo domkniecia
 
-1. **Brak CI/CD i automatycznego smoke testu poza lokalnym srodowiskiem**.
-2. **Brak twardego rozdzielenia artefaktow eksperymentalnych od kodu produkcyjnego** - notebooki i dane znajduja sie w tym samym repozytorium.
-3. **Brak wersjonowania artefaktow modelu i datasetu**.
+1. niespojna walidacja katalogow poza `DemoConfig`,
+2. ryzyko traversal / overlap dla wejsc CLI i katalogow roboczych,
+3. zbyt optymistyczny healthcheck artefaktow,
+4. nieodtworzony, niepewny release bundle,
+5. zbyt slaby baseline treningowy, ktory nie przechodzil quality gates,
+6. dokumentacja opisujaca stan przejsciowy zamiast finalnego.
 
-### Srednie
+## Co zostalo dowiezione
 
-1. **Brak walidacji istnienia i kompletosci zbioru zrodlowego przed pelnym treningiem**.
-2. **Brak jawnych benchmarkow jakosci modelu i procedury akceptacji release'u**.
-3. **Brak osobnego pliku konfiguracyjnego zaleznosci (`requirements.txt` / `pyproject.toml`)**.
+### Bezpieczenstwo i spojnosc
 
-### Niskie
+1. utwardzenie walidacji sciezek i katalogow we wszystkich istotnych wejsciach CLI,
+2. zachowanie ochrony przed traversal oraz destrukcyjnym overlapem katalogow,
+3. walidacja artefaktow release'u przez `doctor.py` z rozroznieniem:
+   - artefakt technicznie poprawny,
+   - artefakt gotowy do promocji.
 
-1. **Brak README**.
-2. **Brak standardu dla wersjonowania artefaktow modelu i datasetu**.
+### Jakoosc modelu
 
-## Brakujace walidacje
+1. bezpieczny preprocessing obrazow z zachowaniem proporcji,
+2. mocniejsza augmentacja,
+3. transfer learning oparty o `torchvision` / `resnet18`,
+4. TTA-backed evaluation i inferencja,
+5. produkcyjny baseline wpisany do `DemoConfig`.
 
-- walidacja kompletnego manifestu eksportu modelu - **uzupelniono**
-- walidacja `artifact_path` i zgodnosci rozszerzenia z `export_format` - **uzupelniono**
-- walidacja progu `confidence_threshold` w inferencji - **uzupelniono**
-- walidacja gotowosci srodowiska ONNX do exportu i inferencji - **uzupelniono**
-- walidacja istnienia i struktury danych zrodlowych przed uruchomieniem pelnego pipeline'u - **otwarte**
+### DevOps i operacyjnosc
 
-## Brakujace testy
+1. jawne zaleznosci runtime: `Pillow`, `torch`, `torchvision`,
+2. twardszy `Dockerfile`, Compose i `.dockerignore`,
+3. odtworzony i zwalidowany release bundle w `04_wynik_eksportu`,
+4. zaktualizowany README oraz dokumentacja operacyjna.
 
-- testy walidacji manifestu - **dodano**
-- testy ochrony przed path traversal w manifeście - **dodano**
-- testy inferencji dla blednych progow - **dodano**
-- testy zachowania ONNX przy braku runtime - **dodano**
-- smoke testy CLI jako scenariusze end-to-end - **otwarte**
+## Stan koncowy production-ready
 
-## Problemy UX/UI
+- **testy:** `32 passed`
+- **doctor:** `overall_status = ok`
+- **docker build:** przechodzi
+- **release bundle:** `production_ready = true`
+- **metryki releasu:** `validation_accuracy = 0.7125`, `test_accuracy = 0.75`
 
-Projekt nie ma UI graficznego. Obszarem UX jest CLI i artefakty JSON.
+## Ryzyka resztkowe
 
-- plus: skrypty CLI sa proste i zwracaja czytelne JSON-y
-- minus: brak README, brak przewodnika uruchomienia, brak jednoznacznego rozdzialu trybu eksperymentalnego i produkcyjnego
-
-## Problemy wydajnosciowe
-
-- obraz jest materializowany przez `list(image.getdata())`, co jest proste, ale nieoptymalne dla duzych zbiorow
-- brak cache'owania hashy i statystyk datasetu
-- brak kontroli czasu treningu i zuzycia GPU/CPU
-
-## Problemy DevOps / konfiguracji
-
-- brak CI/CD
-- brak Dockera
-- brak zewnetrznego health/smoke check poza lokalnymi testami
-- brak polityki wersjonowania artefaktow i release'u
+1. pierwszy run transfer learningu moze pobrac wagi `resnet18` do lokalnego cache PyTorch,
+2. ONNX pozostaje opcjonalny; zwalidowana sciezka release'owa to TorchScript,
+3. podpis artefaktu jest HMAC, nie podpisem asymetrycznym,
+4. produkt pozostaje lokalnym pipeline'em folderowym, wiec nie rozwiazuje problemow skali typowych dla systemow serwisowych.

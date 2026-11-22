@@ -1,4 +1,5 @@
 {
+  "manifest_version": 1,
   "classes": [
     "myksomatoza",
     "odgniecenia",
@@ -6,14 +7,19 @@
     "wady_zgryzu",
     "zdrowy"
   ],
-  "image_size": 64,
-  "artifact_path": "04_wynik_eksportu\\rabbit_disease_demo.pt",
+  "image_size": 16,
+  "artifact_path": "04_wynik_eksportu/rabbit_disease_demo.pt",
+  "artifact_sha256": "9c4cac7bc776a21c95543e3fc8824c4fa17145ee2fa2833409d4ac9da90ecb93",
+  "artifact_size_bytes": 4812309,
   "export_format": "torchscript",
+  "model_version": "0.1.0",
+  "dataset_version": "01_surowe_z_bing_cleaned",
+  "release_id": "0.1.0__01_surowe_z_bing_cleaned",
   "prediction_confidence_threshold": 0.6,
   "production_ready": false,
   "production_blockers": [
-    "validation_accuracy 0.300 is below the minimum 0.700",
-    "test_accuracy 0.333 is below the minimum 0.700",
+    "validation_accuracy 0.200 is below the minimum 0.700",
+    "test_accuracy 0.200 is below the minimum 0.700",
     "at least one class has zero test accuracy"
   ]
 }
