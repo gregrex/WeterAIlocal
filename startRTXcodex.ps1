@@ -8,7 +8,7 @@ $endpoint='http://127.0.0.1:8080'
 $projectRoot=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $projectName=Split-Path -Leaf $projectRoot
 $slug=($projectName -replace '[^A-Za-z0-9_-]','-').Trim('-')
-$pathHash=([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($projectRoot.ToLowerInvariant()))|ForEach-Object ToString x2)-join ''
+$sha=[Security.Cryptography.SHA256]::Create();try{$hashBytes=$sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($projectRoot.ToLowerInvariant()))}finally{$sha.Dispose()};$pathHash=([BitConverter]::ToString($hashBytes)-replace '-','').ToLowerInvariant()
 $projectId="$slug-$($pathHash.Substring(0,8))"
 $managerRoot='D:\AI-Management\kierownik'
 $case=Join-Path $managerRoot "Sprawy\$projectId"
@@ -87,9 +87,36 @@ $goal
     $exitCode=$LASTEXITCODE
     $sessionId=$Resume
     if(-not $sessionId){
-        $day=$started.ToLocalTime();$rolloutDay=Join-Path (Join-Path (Join-Path (Join-Path $codeHome 'sessions') $day.ToString('yyyy')) $day.ToString('MM')) $day.ToString('dd')
-        $rollout=Get-ChildItem $rolloutDay -Filter 'rollout-*.jsonl' -File -ErrorAction SilentlyContinue|Where-Object {$_.LastWriteTimeUtc -ge $started.AddSeconds(-2)}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1
-        if($rollout -and $rollout.BaseName -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'){$sessionId=$Matches[1]}
+        # Shared CODEX_HOME allows concurrent sessions. Match rollout metadata by exact project, model and start time.
+        $day=$started.ToLocalTime()
+        $rolloutDay=Join-Path (Join-Path (Join-Path (Join-Path $codeHome 'sessions') $day.ToString('yyyy')) $day.ToString('MM')) $day.ToString('dd')
+        $matches=@()
+        foreach($candidate in (Get-ChildItem $rolloutDay -Filter 'rollout-*.jsonl' -File -ErrorAction SilentlyContinue)){
+            $reader=$null
+            try{
+                $reader=[IO.StreamReader]::new($candidate.FullName)
+                $first=$reader.ReadLine()
+                if(-not $first){continue}
+                $meta=$first|ConvertFrom-Json
+                if($meta.type -ne 'session_meta' -or -not $meta.payload.session_id){continue}
+                if([string]$meta.payload.cwd -ine $projectRoot){continue}
+                $stamp=[DateTimeOffset]::Parse([string]$meta.timestamp).UtcDateTime
+                if($stamp -lt $started.AddSeconds(-5) -or $stamp -gt [DateTime]::UtcNow.AddSeconds(5)){continue}
+                $modelFound=$false
+                for($i=0;$i -lt 12 -and -not $reader.EndOfStream;$i++){
+                    $line=$reader.ReadLine()
+                    if(-not $line){continue}
+                    $entry=$line|ConvertFrom-Json -ErrorAction SilentlyContinue
+                    if($entry.type -eq 'event_msg' -and $entry.payload.type -eq 'thread_settings_applied'){
+                        if([string]$entry.payload.thread_settings.model -ceq $model){$modelFound=$true}
+                        break
+                    }
+                }
+                if($modelFound){$matches+=,[string]$meta.payload.session_id}
+            }catch{}finally{if($reader){$reader.Dispose()}}
+        }
+        if($matches.Count -eq 1){$sessionId=$matches[0]}
+        elseif($matches.Count -gt 1){Write-Warning 'Several matching concurrent Codex sessions were found; session ID was not guessed.'}
     }
     if($sessionId){
         $sessionRecord=[ordered]@{session_id=$sessionId;project_path=$projectRoot;project_id=$projectId;worker=$worker;model=$model;profile='strata';runtime='host-profile';session_dir=$sessionDir;started_utc=$started.ToString('o');ended_utc=[DateTime]::UtcNow.ToString('o');exit_code=$exitCode}
