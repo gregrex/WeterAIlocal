@@ -13,7 +13,6 @@ $projectId="$slug-$($pathHash.Substring(0,8))"
 $managerRoot='D:\AI-Management\kierownik'
 $case=Join-Path $managerRoot "Sprawy\$projectId"
 $sessionRoot=Join-Path $managerRoot "Sesje\$projectId\$worker"
-$lockRoot=Join-Path $managerRoot 'Locks'
 $goalPath=if(Test-Path (Join-Path $projectRoot 'GOAL.md')){Join-Path $projectRoot 'GOAL.md'}else{Join-Path $projectRoot 'Kierownik-GOAL.md'}
 if(-not(Test-Path $goalPath)){throw "No GOAL.md in $projectRoot."}
 $codexCommand=Get-Command codex -ErrorAction Stop
@@ -22,15 +21,6 @@ $profilePath=Join-Path $codeHome 'strata.config.toml'
 if(-not(Test-Path $profilePath)){throw "Local Codex Strata profile not found: $profilePath"}
 $modelKeyBefore=[Environment]::GetEnvironmentVariable('STRATA_AMD_KEY','Process')
 $secureKey=$null;$keyPointer=[IntPtr]::Zero;$modelKey=$modelKeyBefore
-$held=@();$lockFiles=@(
-    (Join-Path $lockRoot "$projectId.lock")
-)
-function Take-CodexLock([string]$Path){
-    $bytes=[Text.Encoding]::UTF8.GetBytes("project=$projectId worker=$worker model=$model pid=$PID utc=$([DateTime]::UtcNow.ToString('o'))")
-    $stream=[IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-    try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
-    $script:held+=,$Path
-}
 try{
     if($worker -eq 'AMD' -and -not $modelKey){
         $credentialPath=Join-Path $env:LOCALAPPDATA 'CyfrowaSzkolaAI\secrets\STRATA_AMD_KEY.xml'
@@ -44,7 +34,7 @@ try{
     $headers=@{Accept='application/json'}
     if($worker -eq 'AMD'){$headers.Authorization='Bearer '+$modelKey}
     try{$modelResponse=Invoke-WebRequest -Uri "$endpoint/v1/models" -Method Get -Headers $headers -TimeoutSec 8 -UseBasicParsing;$modelIds=@(($modelResponse.Content|ConvertFrom-Json).data|ForEach-Object {[string]$_.id});if([int]$modelResponse.StatusCode -ne 200 -or $model -notin $modelIds){throw 'Model is missing'}}catch{throw "The $worker Strata Responses API or configured model is unavailable; Codex was not started."}
-    New-Item -ItemType Directory -Force -Path $case,$sessionRoot,$lockRoot|Out-Null
+    New-Item -ItemType Directory -Force -Path $case,$sessionRoot|Out-Null
     $recordsPath=Join-Path $sessionRoot 'sessions.jsonl'
     $records=if(Test-Path $recordsPath){@(Get-Content $recordsPath|Where-Object {$_.Trim()}|ForEach-Object {$_|ConvertFrom-Json})}else{@()}
     $resumePrompt=''
@@ -68,7 +58,7 @@ try{
         $prompt=@"
 Project: $projectName
 Source and working directory: $projectRoot
-Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not spawn nested Codex CLI processes from this worker. The owner may run Codex launchers concurrently from different project folders; the only launcher lock is per project folder, and there is no global AMD/RTX server lock. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
+Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not spawn nested Codex CLI processes from this worker. The owner may run Codex launchers concurrently from different project folders; the launchers create no blocking global or per-project lock; the owner coordinates concurrent sessions. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
 
 Execution overrides for this host session (these supersede contradictory old runner instructions in GOAL.md):
 - Work only in this project folder and the manager folder listed below; do not inspect or edit other projects or user secrets.
@@ -76,6 +66,7 @@ Execution overrides for this host session (these supersede contradictory old run
 - Run the project's documented tests with its normal Docker setup where needed. Use an installed mobile emulator for mobile checks. Do not claim checks without evidence.
 - Do not deploy, buy services, contact customers, or send data. Production deployment requires separate explicit owner approval, an approved release SHA/target, backup and rollback.
 - Write status and append changes directly to $case\status.md and $case\changes.md after each stage. Status lines must be `Status: IN_PROGRESS`, `Status: BLOCKED`, or `Status: COMPLETE`.
+- After each verified functional milestone, append a dated progress entry to the project GOAL file with worker/model/session ID, delivered behavior, changed files and commit, validation commands/results, limits, and next goal. Preserve history and the original product objective; a completed milestone is not completion of the whole product.
 - Write each question as its own file in $case\questions with a unique ID, project, worker/model, exact native session ID from `/status` (or `SESSION_ID_PENDING`), state, question, options, recommendation and evidence. Stop after a blocking question. The owner's response is a sibling `<ID>.answer.md`; preserve history.
 
 Project GOAL follows. Keep its substantive objective, tests and acceptance criteria:
@@ -86,7 +77,6 @@ $goal
         $promptPath=Join-Path $sessionDir 'GOAL-PROMPT.md'
         [IO.File]::WriteAllText($promptPath,$prompt,[Text.UTF8Encoding]::new($false))
     }
-    foreach($lock in $lockFiles){Take-CodexLock $lock}
     $codexArgs=@('--profile','strata','--enable','goals','-c','model_provider="strata"','-c','model_providers.strata.name="Strata"','-c',('model_providers.strata.base_url="'+$endpoint+'/v1"'),'-c','model_providers.strata.wire_api="responses"','-c','model_providers.strata.requires_openai_auth=false','-c','model_context_window=524288','-c','model_auto_compact_token_limit=450000','-c','model_reasoning_effort="high"')
     if($worker -eq 'AMD'){$codexArgs+=@('-c','model_providers.strata.env_key="STRATA_AMD_KEY"')}
     $codexArgs+=@('--dangerously-bypass-approvals-and-sandbox','-m',$model,'-C',$projectRoot)
@@ -108,7 +98,6 @@ $goal
     }else{Write-Warning "Codex returned without a discoverable session ID. Preserve $sessionDir and check /status in the TUI."}
     if($exitCode -ne 0){throw "Codex exited with code $exitCode."}
 }finally{
-    foreach($lock in $script:held){Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue}
     [Environment]::SetEnvironmentVariable('STRATA_AMD_KEY',$modelKeyBefore,'Process')
     if($secureKey -is [Security.SecureString]){$secureKey.Dispose()}
 }

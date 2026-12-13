@@ -48,13 +48,16 @@ Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istnie
 ## Walidacja i stop
 
 Kontynuuj cel do spełnienia kryteriów albo rzeczywistej blokady. Po zgłoszeniu blokady zapisz pytanie i zakończ turę. Nie nadpisuj zmian właściciela, nie stage’uj całego repo i nie dołączaj sekretów.
-Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Osobne katalogi projektów mogą uruchamiać niezależne sesje równolegle; blokada obejmuje wyłącznie ten sam projekt. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
+Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Sesje mogą startować równolegle także z tego samego katalogu; skrypty nie tworzą blokad globalnych ani projektowych, a właściciel koordynuje równoległą pracę. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
 Logi produktu i sesji zapisuj poza repozytorium: bezpośrednio w folderze Sprawy projektu i Sesje projektu pod D:\AI-Management\kierownik. Nie zapisuj sekretów. Użyj dokładnego ID bieżącej sesji Codex.
 GOAL.md i skrypty startowe są plikami portfolio w katalogu projektu. Zachowaj je w repozytorium jako pliki projektu i uruchamiaj wybrany skrypt AMD/RTX; nie używaj centralnego workera kontenerowego.
 
 ## Komunikacja i historia
 
 Prowadź `status.md` i `changes.md` w D:\AI-Management\kierownik\Sprawy\WeterAIlocal-db742fcf oraz oddzielny plik Markdown dla każdego pytania w `questions`. Każde pytanie ma unikalny ID, projekt, worker/model, dokładne ID sesji, stan, treść, opcje, rekomendację i dowód. Odpowiedź kierownika trafia do osobnego `<ID>.answer.md`. Przy wznowieniu użyj wyłącznie dokładnego ID sesji; przeczytaj status, zmiany i odpowiedzi na pytania tej sesji. Zachowuj historię.
+## Kolejność rozwoju i aktualizacja celu po pracy workera
 
-
-
+1. Najpierw doprowadź do poprawnego działania warstwę funkcjonalną: reguły domenowe, dane, API/integracje, przepływy użytkownika, błędy i stabilność. Zbuduj minimalny interfejs potrzebny do przejścia funkcji end-to-end i odbioru testami; nie poleruj jeszcze grafiki ani UX.
+2. Po przejściu funkcjonalnych kryteriów i zapisaniu dowodów przejdź do warstwy graficznej oraz UI/UX: układ, styl, responsywność, dostępność, zrozumiałość i dopracowanie interakcji. Zweryfikuj tę warstwę osobnymi kryteriami i testami właściwymi dla projektu.
+3. Po otrzymaniu raportu lokalnego workera z potwierdzonymi zmianami zaktualizuj ten plik append-only: dopisz datę, worker/model i ID sesji, dostarczone zachowanie, zmienione pliki/commit, komendy i wyniki walidacji, ograniczenia oraz następny osiągalny cel. Zachowaj historię i pierwotny zakres produktu; zamknięcie najbliższego celu nie oznacza ukończenia całego produktu.
+4. Wskaż bieżący etap (funkcjonalny albo wizualny/UI/UX) oraz kryteria jego odbioru. Przejdź do warstwy wizualnej dopiero po odbiorze funkcjonalnym. Nie usuwaj istniejących kryteriów ani nie zastępuj ich samą dokumentacją.
