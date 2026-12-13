@@ -26,14 +26,14 @@ Materiały do odczytu:
 
 Zweryfikować zgody, etykiety i rozłączność zwierząt pomiędzy splitami
 
-Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istniejące testy. Jeśli aktualny kod przeczy temu skrótowi, zachowaj dowody i zgłoś rozbieżność.
+Przed zmianą przeczytaj AGENTS.md, README, logi managera i istniejące testy. Informacje o historii Git zapewnia kierownik; nie uruchamiaj poleceń Git. Jeśli aktualny kod przeczy temu skrótowi, zachowaj dowody i zgłoś rozbieżność.
 
 ## Kryteria ukończenia
 
 1. Cel został osiągnięty na podstawie zmienionych plików i zapisanych dowodów.
 2. Uruchom testy i usługi projektu przez normalne Docker/Compose hosta, jeśli to właściwa konfiguracja. Codex pracuje w sesji hosta; nie uruchamiaj go w osobnym kontenerze. Dla aplikacji mobilnej użyj emulatora hosta; jeśli go brak, zapisz blokadę. Nie deklaruj nieuruchomionego testu.
-3. Zapisz pliki, komendy walidacji, wyniki, ograniczenia i commit. Commituj wyłącznie własne zmiany.
-4. Zapisuj status i własne zmiany w logach managera. Commituj tylko własne pliki; nie dodawaj całego repozytorium do indeksu. Przed pull/merge/push sprawdź branch i zmiany właściciela; przy konflikcie, dirty kolizji lub rozbieżnej historii zatrzymaj integrację i zapytaj kierownika. Nie używaj force-push.
+3. Zapisz zmienione ścieżki, komendy walidacji, wyniki i ograniczenia w logach managera. Nie wykonuj poleceń ani czynności Git; repozytorium obsługuje kierownik.
+4. Zapisuj status i historię prac w logach managera. Nie wykonuj żadnych operacji Git; Git obsługuje wyłącznie kierownik.
 5. Dla web/backend przygotuj publikację na skonfigurowanym VPS wraz z rollbackiem; nie wykonuj nieznanego skryptu wdrożeniowego z hosta. Brak zatwierdzonego celu VPS oznacza blokadę i prośbę do kierownika o dokładny cel/komendę. Dla aplikacji mobilnej użyj emulatora. Produkcja, zakup lub wysyłka danych wymagają osobnej zgody.
 
 ## Ocena opłacalności i potencjalnych zysków
@@ -48,7 +48,7 @@ Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istnie
 ## Walidacja i stop
 
 Kontynuuj cel do spełnienia kryteriów albo rzeczywistej blokady. Po zgłoszeniu blokady zapisz pytanie i zakończ turę. Nie nadpisuj zmian właściciela, nie stage’uj całego repo i nie dołączaj sekretów.
-Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Sesje mogą startować równolegle także z tego samego katalogu; skrypty nie tworzą blokad globalnych ani projektowych, a właściciel koordynuje równoległą pracę. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
+Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Sesje Codexa uruchomione z osobnych katalogów projektów mogą działać równolegle. Skrypty nie tworzą blokad; właściciel koordynuje sesje. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
 Logi produktu i sesji zapisuj poza repozytorium: bezpośrednio w folderze Sprawy projektu i Sesje projektu pod D:\AI-Management\kierownik. Nie zapisuj sekretów. Użyj dokładnego ID bieżącej sesji Codex.
 GOAL.md i skrypty startowe są plikami portfolio w katalogu projektu. Zachowaj je w repozytorium jako pliki projektu i uruchamiaj wybrany skrypt AMD/RTX; nie używaj centralnego workera kontenerowego.
 
@@ -61,3 +61,7 @@ Prowadź `status.md` i `changes.md` w D:\AI-Management\kierownik\Sprawy\WeterAIl
 2. Po przejściu funkcjonalnych kryteriów i zapisaniu dowodów przejdź do warstwy graficznej oraz UI/UX: układ, styl, responsywność, dostępność, zrozumiałość i dopracowanie interakcji. Zweryfikuj tę warstwę osobnymi kryteriami i testami właściwymi dla projektu.
 3. Po otrzymaniu raportu lokalnego workera z potwierdzonymi zmianami zaktualizuj ten plik append-only: dopisz datę, worker/model i ID sesji, dostarczone zachowanie, zmienione pliki/commit, komendy i wyniki walidacji, ograniczenia oraz następny osiągalny cel. Zachowaj historię i pierwotny zakres produktu; zamknięcie najbliższego celu nie oznacza ukończenia całego produktu.
 4. Wskaż bieżący etap (funkcjonalny albo wizualny/UI/UX) oraz kryteria jego odbioru. Przejdź do warstwy wizualnej dopiero po odbiorze funkcjonalnym. Nie usuwaj istniejących kryteriów ani nie zastępuj ich samą dokumentacją.
+
+## Dyrektywa kierownika — Git wyłącznie po stronie kierownika
+
+Lokalny agent nie wykonuje żadnych poleceń ani czynności Git. Nie odczytuje statusu, diffów, historii ani gałęzi i nie wykonuje fetch, checkout, stage, commit, pull, merge, push, reset ani clean. Raportuje do logów `Sprawy` tylko zmienione ścieżki, komendy walidacji, wyniki i ograniczenia. Wszystkie odczyty i operacje Git wykonuje kierownik. Ta dyrektywa zastępuje wcześniejsze wzmianki w tym Goal o użyciu Git przez workera.
