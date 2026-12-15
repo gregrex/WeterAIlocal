@@ -44,13 +44,21 @@ try{
         $sessionDir=$record.session_dir
         if(-not(Test-Path $sessionDir)){throw 'Manager session record is missing.'}
         $statusPath=Join-Path $case 'status.md';$changesPath=Join-Path $case 'changes.md'
-        $statusTail=if(Test-Path $statusPath){(Get-Content $statusPath -Tail 60|Out-String).Trim()}else{'No manager status log.'}
-        $changesTail=if(Test-Path $changesPath){(Get-Content $changesPath -Tail 60|Out-String).Trim()}else{'No manager changes log.'}
+        $statusTail=if(Test-Path $statusPath){(Get-Content -LiteralPath $statusPath -Encoding UTF8 -Tail 60|Out-String).Trim()}else{'No manager status log.'}
+        $changesTail=if(Test-Path $changesPath){(Get-Content -LiteralPath $changesPath -Encoding UTF8 -Tail 60|Out-String).Trim()}else{'No manager changes log.'}
         $questionIds=@();$questionRoot=Join-Path $case 'questions'
-        if(Test-Path $questionRoot){foreach($q in Get-ChildItem $questionRoot -Filter '*.md' -File|Where-Object {$_.Name -notlike '*.answer.md'}){$qtext=Get-Content $q.FullName -Raw -Encoding UTF8;if($qtext -match ('(?im)^Session ID:\s*'+[regex]::Escape($Resume)+'\s*$') -or $qtext -match ('(?im)^-\s*Worker/session:\s*.*'+[regex]::Escape($Resume))){$questionIds+=,$q.BaseName}}}
+        if (Test-Path -LiteralPath $questionRoot) {
+            $sessionToken = '(?<![0-9a-f-])' + [regex]::Escape($Resume) + '(?![0-9a-f-])'
+            $sessionHeader = '(?im)^[^\r\n]*?\b(?:session(?:[ \t]+id)?|sesja|id[ \t]+sesji)\b[^\r\n]*?' + $sessionToken
+            foreach ($question in Get-ChildItem -LiteralPath $questionRoot -Filter 'Q-*.md' -File) {
+                if ($question.Name -like '*.answer.md' -or $question.Name -like '*.owner-input-needed.md') { continue }
+                $questionText = Get-Content -LiteralPath $question.FullName -Raw -Encoding UTF8
+                if ($questionText -match $sessionHeader) { $questionIds += $question.BaseName }
+            }
+        }
         $answers=@();foreach($id in $questionIds){$a=Join-Path $questionRoot ($id+'.answer.md');if(Test-Path $a){$answers+=Get-Content $a -Raw -Encoding UTF8}}
         $answerText=if($answers.Count){$answers -join [Environment]::NewLine}else{'No manager answers for questions from this exact session.'}
-        $resumePrompt="Continue exact native Goal session $Resume. Read the status and changes below and only manager answers to this session's questions. Do not switch to a different project or model.`n`nSTATUS:`n$statusTail`n`nCHANGES:`n$changesTail`n`nSESSION ANSWERS:`n$answerText"
+        $resumePrompt="Continue exact native Goal session $Resume. The manager handles Git. Do not run any Git command or perform any Git action. Read the status and changes below and only manager answers to this session's questions. Do not switch to a different project or model.`n`nSTATUS:`n$statusTail`n`nCHANGES:`n$changesTail`n`nSESSION ANSWERS:`n$answerText"
     }else{
         $run=[guid]::NewGuid().ToString('N').Substring(0,12)
         $sessionDir=Join-Path $sessionRoot $run;New-Item -ItemType Directory -Force $sessionDir|Out-Null
@@ -103,7 +111,7 @@ $goal
                 $meta=$first|ConvertFrom-Json
                 if($meta.type -ne 'session_meta' -or -not $meta.payload.session_id){continue}
                 if([string]$meta.payload.cwd -ine $projectRoot){continue}
-                $stamp=[DateTimeOffset]::Parse([string]$meta.timestamp).UtcDateTime
+                $stamp=if($meta.timestamp -is [DateTime]){$meta.timestamp.ToUniversalTime()}else{[DateTimeOffset]::Parse([string]$meta.timestamp).UtcDateTime}
                 if($stamp -lt $started.AddSeconds(-5) -or $stamp -gt [DateTime]::UtcNow.AddSeconds(5)){continue}
                 $modelFound=$false
                 for($i=0;$i -lt 12 -and -not $reader.EndOfStream;$i++){
